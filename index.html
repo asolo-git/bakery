@@ -70,7 +70,7 @@ const steps=()=>[
 ["Mix the filling into a paste. Butter a 9×13 inch pan."],
 [`On a floured counter, roll the dough to a ${size==8?16:24}×15 inch rectangle. Spread the filling, leaving a thin border.`],
 [`Cut into ${size} strips, each 2 inches wide and 15 long. Roll each from a short end and tuck the last inch underneath.`],
-["Set cut side up in the pan, cover and let puff for 25–30 minutes. Preheat the oven to 350°F.",25],
+["Set cut side up in the pan, cover and let puff for 25–30 minutes. Preheat the oven to 350°F. Set out the cream cheese and frosting butter now.",25],
 ["Warm the cream for 15 seconds and pour it over the rolls."],
 [`Bake at 350°F for ${size==8?'22–24':'20–22'} minutes.`,size==8?22:20],
 ["Raise to 375°F and bake until golden and 190–200°F in the center. Cover loosely with foil if browning too fast.",5],
@@ -164,7 +164,7 @@ try{if(store)await store.doc('wheel').set({made})}catch(e){}};
 const have={};
 const items=()=>{const out=[];let group='';for(const el of $('ing-'+tab).children){if(el.tagName==='H3')group=el.textContent;else out.push({group,text:el.textContent.trim()})}return out};
 function view(title,html){$('invtitle').textContent=title;$('invbody').innerHTML=html;$('inv').scrollTop=0;if(!$('inv').open)$('inv').showModal()}
-function ask(){view('Inventory check?','<p>Before you start '+info[tab].title+', want to check what you already have?</p><button data-a="check">Yes, check my kitchen</button><button data-a="play">Skip, start baking</button>')}
+function ask(){view('Inventory check?','<p>Before you start '+info[tab].title+', want to check what you already have?</p><p class="kicker">'+prep[tab][0].split(': ')[0].replace('Get ready','Plan to start prep')+'.</p><button data-a="check">Yes, check my kitchen</button><button data-a="play">Skip, start baking</button>')}
 function check(){const got=have[tab]||(have[tab]=new Set());let g=null,h='<p>Tick everything you have enough of.</p>';
 for(const x of items()){if(x.group!==g){g=x.group;h+=`<h3>${g}</h3>`}const id=g+'|'+x.text;h+=`<label><input type="checkbox" data-id="${id}"${got.has(id)?' checked':''}><span>${x.text}</span></label>`}
 view('What do you have?',h+'<button data-a="list">Done, make my list</button><button data-a="close">Close</button>')}
@@ -175,19 +175,27 @@ $('inv').addEventListener('change',e=>{const id=e.target.dataset.id;if(id)e.targ
 $('inv').addEventListener('click',async e=>{const a=e.target.dataset.a;if(a==='close')$('inv').close();if(a==='check')check();if(a==='list')shop();
 if(a==='copy'){const text=info[tab].title+' shopping list\n'+[...$('invbody').querySelectorAll('li')].map(li=>'- '+li.textContent).join('\n');try{await navigator.clipboard.writeText(text);$('copied').textContent='Copied'}catch(x){$('copied').textContent='Could not copy. Press and hold the list to select it.'}}});
 const cur=()=>tab==='rolls'?steps():tab==='loaf'?loafSteps:tab==='choc'?chocSteps:tab==='espresso'?espSteps:tab==='salt'?saltSteps:cookieSteps;
+const prep={
+rolls:["Get ready (about 1 hour before): set out the Greek yogurt, 2 eggs and the dough butter so they reach room temperature. Set out the filling butter too. Take the cream cheese and frosting butter out when the rolls go in for their final rise.",60],
+loaf:["Get ready (about 30 minutes before): set out the yogurt and milk to reach room temperature. Keep the streusel butter cold in the fridge.",30],
+cookies:["Get ready (about 1 hour before): set out the cookie butter and the egg to soften. If frosting today, set out the buttercream butter too.",60],
+choc:["Get ready (about 30 minutes before): set out the egg and extra yolk to reach room temperature. The butter gets browned, so it can stay cold.",30],
+espresso:["Get ready (about 30 minutes before): set out the egg and extra yolk to reach room temperature. The butter gets browned, so it can stay cold.",30],
+salt:["Get ready (about 30 minutes before): put the water in the fridge with ice so it's very cold. Cut the 12 butter chunks and keep them, and the dough butter, in the fridge.",30]};
+const plist=()=>[prep[tab],...cur()];
 let at=0,spent={},since=0,began=0;
 const fmt=ms=>{const t=Math.floor(ms/1000),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=String(t%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
 const stop=()=>{if(since){spent[tab]=spent[tab]||[];spent[tab][at]=(spent[tab][at]||0)+Date.now()-since;since=0}};
 const onStep=()=>((spent[tab]||[])[at]||0)+(since?Date.now()-since:0);
-function play(i){stop();if(!began){began=Date.now();spent[tab]=[]}since=Date.now();const st=cur();at=Math.max(0,Math.min(i,st.length-1));const s=st[at],k=tab+'-'+at,last=at===st.length-1;
+function play(i){stop();if(!began){began=Date.now();spent[tab]=[]}since=Date.now();const st=plist();at=Math.max(0,Math.min(i,st.length-1));const s=st[at],k=tab+'-'+at,last=at===st.length-1;
 view(info[tab].title,`<p class="kicker">Step ${at+1} of ${st.length} · <span id="clk"></span></p><div class="bar"><i style="width:${(at+1)/st.length*100}%"></i></div><p class="big">${s[0]}</p>`+
 (s[1]?`<button data-t="${k}" data-m="${s[1]}">${label(k,s[1])}</button><br>`:'')+
 `<button data-a="prev"${at?'':' disabled'}>← Back</button><button data-a="next" class="solid">${last?'Finish ✓':'Next →'}</button><button data-a="close">Exit</button>`)}
 $('inv').addEventListener('click',e=>{const a=e.target.dataset.a,t=e.target.dataset.t;
 if(t){timers[t]?delete timers[t]:timers[t]=Date.now()+e.target.dataset.m*60000;e.target.textContent=label(t,e.target.dataset.m)}
 if(a==='play'){began=0;play(0)}if(a==='close'||a==='rate')stop();if(a==='rate'){$('inv').close();document.querySelector('.review').scrollIntoView({behavior:'smooth'})}if(a==='prev')play(at-1);
-if(a==='next'){doneBy[tab].add(at);if(at===cur().length-1){stop();draw();summary()}else play(at+1)}});
-function summary(){const t=spent[tab]||[],st=cur(),total=Date.now()-began;began=0;
+if(a==='next'){if(at)doneBy[tab].add(at-1);if(at===plist().length-1){stop();draw();summary()}else play(at+1)}});
+function summary(){const t=spent[tab]||[],st=plist(),total=Date.now()-began;began=0;
 view('Done! '+info[tab].title,`<p class="kicker">Total time ${fmt(total)}</p><ol>`+st.map((s,i)=>`<li><b>${fmt(t[i]||0)}</b> · ${s[0].split('. ')[0].replace(/\.$/,'')}</li>`).join('')+'</ol><button data-a="rate" class="solid">Rate this recipe</button><button data-a="close">Close</button>')}
 setInterval(()=>{const c=document.getElementById('clk');if(c&&$('inv').open)c.textContent=`this step ${fmt(onStep())} · total ${fmt(Date.now()-began)}`},500);
 addEventListener('keydown',e=>{if(!$('inv').open||!document.querySelector('#inv .big'))return;if(e.key==='ArrowRight')play(at+1);if(e.key==='ArrowLeft')play(at-1)});
