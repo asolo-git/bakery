@@ -44,6 +44,9 @@ input:checked+span{opacity:.45;text-decoration:line-through}
 <style>.tips{margin-top:20px}.tips li{margin:6px 0}</style>
 <section class="card tips"><h2>Tips</h2><ul id="tips"></ul><p style="color:var(--mute)" id="credit"></p></section>
 
+<style>.review{margin-top:20px}.stars{display:flex;gap:2px;margin-bottom:8px}.stars button{border:0;background:none;padding:2px 4px;font-size:2rem;line-height:1;color:var(--acc)}textarea{width:100%;min-height:96px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}#status{margin-left:10px;color:var(--mute);font-size:.9rem}</style>
+<section class="card review"><h2>My rating &amp; review</h2><div class="stars" id="stars"></div><textarea id="note" aria-label="Review" placeholder="How did it turn out? What would you change next time?"></textarea><button id="save">Save review</button><span id="status" role="status"></span></section>
+
 <script>
 const ing={"Dough":["¾ cup (180 ml) milk, warmed to 110°F","½ cup (110 g) granulated sugar, divided","2½ tsp (9 g) active dry yeast (or instant)","½ cup (120 g) Greek yogurt or sour cream, room temp","½ cup (113 g) salted butter, very soft","2 eggs, room temp","1 tsp vanilla","4½ cups (540 g) bread or all-purpose flour","1 tsp salt"],"Filling":["½ cup (113 g) salted butter, softened","1 cup (240 g) light brown sugar","2 tbsp cinnamon","1 tsp vanilla"],"Before baking":["½ cup (120 ml) heavy cream"],"Frosting":["8 oz (226 g) cream cheese, softened","¼ cup (58 g) salted butter, softened","1¾ cups (210 g) powdered sugar","1 tsp vanilla"]};
 for(const[k,v]of Object.entries(ing))document.getElementById('ing-rolls').innerHTML+=`<h3>${k}</h3>`+v.map(t=>`<label><input type="checkbox"><span>${t}</span></label>`).join('');
@@ -101,7 +104,7 @@ $('ing-cookies').innerHTML='<h3>Cookies</h3>'+list(C,base.C)+'<h3>Whipped honey 
 cookieSteps[4]=[qty===12?"Scoop 12 cookies (about 47 g each) onto the sheet. For bigger ones, make 7 at about 73 g each.":`Scoop ${qty} cookies, about 47 g each, onto the sheet.`+(qty>12?" Use more than one sheet.":"")];
 info.cookies.chips[3]=qty+" cookies";
 $('qty').innerHTML=counts.map(c=>`<button data-q="${c}" aria-pressed="${c===qty}">${c} cookies</button>`).join('')}
-function show(){const r=info[tab];$('title').textContent=r.title;$('sub').textContent=r.sub;$('chips').innerHTML=r.chips.map(c=>`<span>${c}</span>`).join('');$('tips').innerHTML=r.tips.map(c=>`<li>${c}</li>`).join('');$('credit').innerHTML=r.credit;
+function show(){const r=info[tab];$('title').textContent=r.title;$('sub').textContent=r.sub;$('chips').innerHTML=r.chips.map(c=>`<span>${c}</span>`).join('');$('tips').innerHTML=r.tips.map(c=>`<li>${c}</li>`).join('');$('credit').innerHTML=r.credit;drawReview();
 for(const t of['rolls','loaf','cookies','choc','espresso','salt']){$('ing-'+t).hidden=t!==tab;$('art-'+t).toggleAttribute('hidden',t!==tab);$('t-'+t).setAttribute('aria-pressed',t===tab)}
 $('qty').hidden=tab!=='cookies';$('size').style.visibility=tab==='rolls'?'visible':'hidden';$('size').style.height=tab==='rolls'?'':'0';draw()}
 $('qty').onclick=e=>{const b=e.target.closest('button');if(!b)return;qty=+b.dataset.q;doneBy.cookies.clear();drawCookies();show()};
@@ -113,6 +116,23 @@ function label(i,m){const e=timers[i];if(!e)return`Start ${m} min timer`;const l
 document.getElementById('steps').onclick=e=>{const b=e.target.closest('button');if(b){const i=b.dataset.t;timers[i]?delete timers[i]:timers[i]=Date.now()+b.dataset.m*60000;b.textContent=label(i,b.dataset.m);return}const s=e.target.closest('.step');if(s){const done=doneBy[tab];const i=+s.dataset.i;done.has(i)?done.delete(i):done.add(i);s.classList.toggle('done')}};
 setInterval(()=>document.querySelectorAll('[data-t]').forEach(b=>{b.textContent=label(b.dataset.t,b.dataset.m);b.classList.toggle('on',!!timers[b.dataset.t])}),500);
 for(const n of[8,12])document.getElementById('b'+n).onclick=()=>{size=n;delete timers['rolls-12'];for(const m of[8,12])document.getElementById('b'+m).setAttribute('aria-pressed',m==n);draw()};
+const keys=['rolls','loaf','cookies','choc','espresso','salt'],saved={},draft={},msg={};
+let store=null;
+const local=t=>{try{return JSON.parse(localStorage.getItem('review-'+t))}catch(e){return null}};
+function drawReview(){const d=draft[tab]||saved[tab]||{stars:0,note:''};
+$('stars').innerHTML=[1,2,3,4,5].map(n=>`<button data-s="${n}" aria-label="${n} star${n>1?'s':''}">${n<=d.stars?'★':'☆'}</button>`).join('');
+if($('note').value!==d.note)$('note').value=d.note;$('status').textContent=msg[tab]||''}
+function edit(c){draft[tab]={...(draft[tab]||saved[tab]||{stars:0,note:''}),...c};msg[tab]='Not saved yet';drawReview()}
+$('stars').onclick=e=>{const b=e.target.closest('button');if(b)edit({stars:+b.dataset.s})};
+$('note').oninput=e=>edit({note:e.target.value});
+$('save').onclick=async()=>{const t=tab,d=draft[t];if(!d)return;msg[t]='Saving…';drawReview();let where='';
+try{if(store){await store.doc(t).set({stars:d.stars,note:d.note});where='Saved'}}catch(e){}
+try{localStorage.setItem('review-'+t,JSON.stringify(d));where=where||'Saved on this device only'}catch(e){}
+if(where){saved[t]=d;if(draft[t]===d)delete draft[t]}msg[t]=where||'Could not save. Please try again.';drawReview()};
+for(const t of keys){const v=local(t);if(v)saved[t]=v}
+(async()=>{try{if(!window.claude)return;const db=await window.claude.use('db'),user=await window.claude.use('user');if(!db||!user)return;
+store=db.collection('data/users/'+await user.id()+'/reviews');
+for(const t of keys){const snap=await store.doc(t).get();if(snap.exists)saved[t]={...snap.data()}}drawReview()}catch(e){}})();
 drawCookies();show();
 </script>
 </main></body></html>
