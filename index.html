@@ -37,7 +37,7 @@ h2{font-size:1.7rem;margin-bottom:8px}h3{font-size:1.1rem;color:var(--acc);margi
 label{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}input{width:20px;height:20px;accent-color:var(--acc);flex:none;margin-top:3px}
 input:checked+span{opacity:.45;text-decoration:line-through}
 </style>
-<style>#start{width:100%;margin:0 0 16px;background:var(--acc);color:var(--card);font-size:1.1rem;padding:13px}dialog{width:min(520px,94vw);max-height:88vh;overflow:auto;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);padding:20px}dialog::backdrop{background:rgba(20,10,5,.55)}dialog button{margin:12px 8px 0 0}#inv li{margin:8px 0}.bar{height:6px;background:var(--soft);border-radius:9px;margin:6px 0 18px}.bar i{display:block;height:100%;background:var(--acc);border-radius:9px}.big{font-size:1.35rem;line-height:1.5;min-height:6em}.kicker{color:var(--mute);font-size:.9rem}.solid{background:var(--acc);color:var(--card)}</style>
+<style>#start{width:100%;margin:0 0 16px;background:var(--acc);color:var(--card);font-size:1.1rem;padding:13px}dialog{width:min(520px,94vw);max-height:88vh;overflow:auto;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);padding:20px}dialog::backdrop{background:rgba(20,10,5,.55)}dialog button{margin:12px 8px 0 0}#inv li{margin:8px 0}.bar{height:6px;background:var(--soft);border-radius:9px;margin:6px 0 18px}.bar i{display:block;height:100%;background:var(--acc);border-radius:9px}.big{font-size:1.35rem;line-height:1.5;min-height:6em}.kicker{color:var(--mute);font-size:.9rem}.solid{background:var(--acc);color:var(--card)}.uses{margin:6px 0 4px;padding:10px 12px 10px 30px;background:var(--soft);border-radius:12px;font-size:.95rem}.uses li{margin:2px 0}#inv .uses{font-size:1.05rem;margin-bottom:14px}</style>
 <button id="start">Start this recipe</button>
 <dialog id="inv" aria-labelledby="invtitle"><h2 id="invtitle"></h2><div id="invbody"></div></dialog>
 
@@ -130,13 +130,22 @@ const sc=t=>t.replace(/⟦([^⟧]*)⟧/g,(m,x)=>scaleLine(/^\d+$/.test(x)?x+' x'
 function renderIng(){const f=sf();$('ing-'+tab).innerHTML=(f!==1?`<p class="kicker">Scaled ×${frac(f)} · ${yields[tab](f)}. ${notes[tab](f)}</p>`:'')+Object.entries(data[tab]).map(([k,v])=>`<h3>${k}</h3>`+v.map(t=>`<label><input type="checkbox"><span>${scaleLine(t,f)}</span></label>`).join('')).join('')}
 function drawScale(){$('qty').innerHTML='<span class="kicker" style="align-self:center">Make:</span>'+opts[tab].map(o=>`<button data-f="${o}" aria-pressed="${o===sf()}">×${frac(o)}</button>`).join('')+`<span class="kicker" style="align-self:center">${yields[tab](sf())}</span>`}
 $('qty').onclick=e=>{const b=e.target.closest('button');if(!b)return;scale[tab]=+b.dataset.f;delete have[tab];doneBy[tab].clear();show()};
+const uses={
+rolls:{0:'0.3 0.5 0.4 1.0',1:'0.0',2:'0.1 0.2',3:'0.7 0.8',4:'0.1 0.3 0.4 0.5 0.6',8:'1.0 1.1 1.2 1.3',11:'3.0 3.1',12:'2.0',15:'3.0 3.1 3.2 3.3'},
+loaf:{0:'1.9 1.10',2:'0.0 0.1 0.2 0.3 0.4',3:'1.6 1.8 1.9 1.10 1.11 1.12 1.13',4:'1.0 1.1 1.7 1.2 1.3 1.4 1.5',5:'1.14',9:'2.4',13:'2.0 2.1 2.2 2.3'},
+cookies:{0:'0.0 0.3 1.0',1:'0.0 0.1 0.2',2:'0.3 0.4',3:'0.5 0.6 0.7 0.8 0.9 0.10',11:'1.0',12:'1.2 1.3 1.1',13:'1.4'},
+choc:{0:'0.3',1:'0.0',3:'0.1 0.2 0.3 0.4',4:'0.5 0.6 0.7',5:'0.8',11:'1.0'},
+espresso:{0:'0.3',1:'0.0',3:'0.1 0.2 0.3 0.4',4:'0.6 0.7 0.5 0.8',5:'0.9',8:'1.0'},
+salt:{0:'0.2 0.6 1.0',1:'0.0 0.1 0.3 0.4 0.5 0.7 0.2',2:'0.6',5:'1.0',11:'1.1'}};
+function usesHtml(pi){const u=uses[tab][pi];if(!u)return '';const groups=Object.values(data[tab]);
+return '<ul class="uses">'+u.split(' ').map(r=>{const [g,i]=r.split('.').map(Number);return `<li>${scaleLine(groups[g][i],sf())} <small style="color:var(--mute)">(${Object.keys(data[tab])[g]})</small></li>`}).join('')+'</ul>'}
 function show(){const r=info[tab];$('title').textContent=r.title;$('sub').textContent=r.sub;$('chips').innerHTML=r.chips.map(c=>`<span>${c}</span>`).join('');$('tips').innerHTML=r.tips.map(c=>`<li>${c}</li>`).join('');$('credit').innerHTML=r.credit;drawReview();
 for(const t of['rolls','loaf','cookies','choc','espresso','salt']){$('ing-'+t).hidden=t!==tab;$('art-'+t).toggleAttribute('hidden',t!==tab);$('t-'+t).setAttribute('aria-pressed',t===tab)}
 drawScale();renderIng();$('size').style.visibility=tab==='rolls'?'visible':'hidden';$('size').style.height=tab==='rolls'?'':'0';draw()}
 for(const t of['rolls','loaf','cookies','choc','espresso','salt'])$('t-'+t).onclick=()=>{tab=t;history.replaceState(null,'',t==='loaf'?'#donut-loaf':'#'+t);show()};
 addEventListener('hashchange',()=>{tab=pick();show()});
 const doneBy={rolls:new Set(),loaf:new Set(),cookies:new Set(),choc:new Set(),espresso:new Set(),salt:new Set()},timers={};
-function draw(){const done=doneBy[tab];document.getElementById('steps').innerHTML=(tab==='rolls'?steps():tab==='loaf'?loafSteps:tab==='choc'?chocSteps:tab==='espresso'?espSteps:tab==='salt'?saltSteps:cookieSteps).map((s,i)=>`<div class="step${done.has(i)?' done':''}" data-i="${i}"><span class="n">${i+1}</span><div><p>${sc(s[0])}</p>${s[1]?`<button data-t="${tab}-${i}" data-m="${s[1]}">${label(tab+'-'+i,s[1])}</button>`:''}</div></div>`).join('')}
+function draw(){const done=doneBy[tab];document.getElementById('steps').innerHTML=(tab==='rolls'?steps():tab==='loaf'?loafSteps:tab==='choc'?chocSteps:tab==='espresso'?espSteps:tab==='salt'?saltSteps:cookieSteps).map((s,i)=>`<div class="step${done.has(i)?' done':''}" data-i="${i}"><span class="n">${i+1}</span><div><p>${sc(s[0])}</p>${usesHtml(i+1)}${s[1]?`<button data-t="${tab}-${i}" data-m="${s[1]}">${label(tab+'-'+i,s[1])}</button>`:''}</div></div>`).join('')}
 function label(i,m){const e=timers[i];if(!e)return`Start ${m} min timer`;const l=Math.ceil((e-Date.now())/1000);return l>0?`${Math.floor(l/60)}:${String(l%60).padStart(2,'0')} · stop`:'Time is up! · reset'}
 document.getElementById('steps').onclick=e=>{const b=e.target.closest('button');if(b){const i=b.dataset.t;timers[i]?delete timers[i]:timers[i]=Date.now()+b.dataset.m*60000;b.textContent=label(i,b.dataset.m);return}const s=e.target.closest('.step');if(s){const done=doneBy[tab];const i=+s.dataset.i;done.has(i)?done.delete(i):done.add(i);s.classList.toggle('done')}};
 setInterval(()=>document.querySelectorAll('[data-t]').forEach(b=>{b.textContent=label(b.dataset.t,b.dataset.m);b.classList.toggle('on',!!timers[b.dataset.t])}),500);
@@ -193,19 +202,19 @@ $('inv').addEventListener('click',async e=>{const a=e.target.dataset.a;if(a==='c
 if(a==='copy'){const text=info[tab].title+' shopping list\n'+[...$('invbody').querySelectorAll('li')].map(li=>'- '+li.textContent).join('\n');try{await navigator.clipboard.writeText(text);$('copied').textContent='Copied'}catch(x){$('copied').textContent='Could not copy. Press and hold the list to select it.'}}});
 const cur=()=>tab==='rolls'?steps():tab==='loaf'?loafSteps:tab==='choc'?chocSteps:tab==='espresso'?espSteps:tab==='salt'?saltSteps:cookieSteps;
 const prep={
-rolls:["Get ready (about 1 hour before): set out the Greek yogurt, 2 eggs and the dough butter so they reach room temperature. Set out the filling butter too. Take the cream cheese and frosting butter out when the rolls go in for their final rise.",60],
+rolls:["Get ready (about 1 hour before): set out the Greek yogurt, eggs and dough butter so they reach room temperature. Set out the filling butter too. Take the cream cheese and frosting butter out when the rolls go in for their final rise.",60],
 loaf:["Get ready (about 30 minutes before): set out the yogurt and milk to reach room temperature. Keep the streusel butter cold in the fridge.",30],
 cookies:["Get ready (about 1 hour before): set out the cookie butter and the egg to soften. If frosting today, set out the buttercream butter too.",60],
 choc:["Get ready (about 30 minutes before): set out the egg and extra yolk to reach room temperature. The butter gets browned, so it can stay cold.",30],
 espresso:["Get ready (about 30 minutes before): set out the egg and extra yolk to reach room temperature. The butter gets browned, so it can stay cold.",30],
-salt:["Get ready (about 30 minutes before): put the water in the fridge with ice so it's very cold. Cut the 12 butter chunks and keep them, and the dough butter, in the fridge.",30]};
+salt:["Get ready (about 30 minutes before): put the water in the fridge with ice so it's very cold. Cut the butter chunks and keep them, and the dough butter, in the fridge.",30]};
 const plist=()=>[prep[tab],...cur()];
 let at=0,spent={},since=0,began=0;
 const fmt=ms=>{const t=Math.floor(ms/1000),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=String(t%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
 const stop=()=>{if(since){spent[tab]=spent[tab]||[];spent[tab][at]=(spent[tab][at]||0)+Date.now()-since;since=0}};
 const onStep=()=>((spent[tab]||[])[at]||0)+(since?Date.now()-since:0);
 function play(i){stop();if(!began){began=Date.now();spent[tab]=[]}since=Date.now();const st=plist();at=Math.max(0,Math.min(i,st.length-1));const s=st[at],k=tab+'-'+at,last=at===st.length-1;
-view(info[tab].title,`<p class="kicker">Step ${at+1} of ${st.length} · <span id="clk"></span></p><div class="bar"><i style="width:${(at+1)/st.length*100}%"></i></div><p class="big">${sc(s[0])}</p>`+
+view(info[tab].title,`<p class="kicker">Step ${at+1} of ${st.length} · <span id="clk"></span></p><div class="bar"><i style="width:${(at+1)/st.length*100}%"></i></div><p class="big">${sc(s[0])}</p>${usesHtml(at)}`+
 (s[1]?`<button data-t="${k}" data-m="${s[1]}">${label(k,s[1])}</button><br>`:'')+
 `<button data-a="prev"${at?'':' disabled'}>← Back</button><button data-a="next" class="solid">${last?'Finish ✓':'Next →'}</button><button data-a="close">Exit</button>`)}
 $('inv').addEventListener('click',e=>{const a=e.target.dataset.a,t=e.target.dataset.t;
@@ -214,7 +223,7 @@ if(a==='play'){began=0;play(0)}if(a==='close'||a==='rate')stop();if(a==='rate'){
 if(a==='next'){if(at)doneBy[tab].add(at-1);if(at===plist().length-1){stop();draw();summary()}else play(at+1)}});
 function summary(){const t=spent[tab]||[],st=plist(),total=Date.now()-began;began=0;
 view('Done! '+info[tab].title,`<p class="kicker">Total time ${fmt(total)}</p><ol>`+st.map((s,i)=>`<li><b>${fmt(t[i]||0)}</b> · ${sc(s[0]).split('. ')[0].replace(/\.$/,'')}</li>`).join('')+'</ol><button data-a="rate" class="solid">Rate this recipe</button><button data-a="close">Close</button>')}
-setInterval(()=>{const c=document.getElementById('clk');if(c&&$('inv').open)c.textContent=`this step ${fmt(onStep())} · total ${fmt(Date.now()-began)}`},500);
+setInterval(()=>{const c=document.getElementById('clk');if(c&&$('inv').open)c.textContent=`this step ${fmt(onStep())} · total ${fmt(Date.now()-began)}`},250);
 addEventListener('keydown',e=>{if(!$('inv').open||!document.querySelector('#inv .big'))return;if(e.key==='ArrowRight')play(at+1);if(e.key==='ArrowLeft')play(at-1)});
 show();
 </script>
