@@ -37,7 +37,7 @@ h2{font-size:1.7rem;margin-bottom:8px}h3{font-size:1.1rem;color:var(--acc);margi
 label{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}input{width:20px;height:20px;accent-color:var(--acc);flex:none;margin-top:3px}
 input:checked+span{opacity:.45;text-decoration:line-through}
 </style>
-<style>#start{width:100%;margin:0 0 16px;background:var(--acc);color:var(--card);font-size:1.1rem;padding:13px}dialog{width:min(520px,94vw);max-height:88vh;overflow:auto;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);padding:20px}dialog::backdrop{background:rgba(20,10,5,.55)}dialog button{margin:12px 8px 0 0}#inv li{margin:8px 0}</style>
+<style>#start{width:100%;margin:0 0 16px;background:var(--acc);color:var(--card);font-size:1.1rem;padding:13px}dialog{width:min(520px,94vw);max-height:88vh;overflow:auto;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);padding:20px}dialog::backdrop{background:rgba(20,10,5,.55)}dialog button{margin:12px 8px 0 0}#inv li{margin:8px 0}.bar{height:6px;background:var(--soft);border-radius:9px;margin:6px 0 18px}.bar i{display:block;height:100%;background:var(--acc);border-radius:9px}.big{font-size:1.35rem;line-height:1.5;min-height:6em}.kicker{color:var(--mute);font-size:.9rem}.solid{background:var(--acc);color:var(--card)}</style>
 <button id="start">Start this recipe</button>
 <dialog id="inv" aria-labelledby="invtitle"><h2 id="invtitle"></h2><div id="invbody"></div></dialog>
 
@@ -164,16 +164,33 @@ try{if(store)await store.doc('wheel').set({made})}catch(e){}};
 const have={};
 const items=()=>{const out=[];let group='';for(const el of $('ing-'+tab).children){if(el.tagName==='H3')group=el.textContent;else out.push({group,text:el.textContent.trim()})}return out};
 function view(title,html){$('invtitle').textContent=title;$('invbody').innerHTML=html;$('inv').scrollTop=0;if(!$('inv').open)$('inv').showModal()}
-function ask(){view('Inventory check?','<p>Before you start '+info[tab].title+', want to check what you already have?</p><button data-a="check">Yes, check my kitchen</button><button data-a="close">Skip, start baking</button>')}
+function ask(){view('Inventory check?','<p>Before you start '+info[tab].title+', want to check what you already have?</p><button data-a="check">Yes, check my kitchen</button><button data-a="play">Skip, start baking</button>')}
 function check(){const got=have[tab]||(have[tab]=new Set());let g=null,h='<p>Tick everything you have enough of.</p>';
 for(const x of items()){if(x.group!==g){g=x.group;h+=`<h3>${g}</h3>`}const id=g+'|'+x.text;h+=`<label><input type="checkbox" data-id="${id}"${got.has(id)?' checked':''}><span>${x.text}</span></label>`}
 view('What do you have?',h+'<button data-a="list">Done, make my list</button><button data-a="close">Close</button>')}
 function shop(){const got=have[tab],need=items().filter(x=>!got.has(x.group+'|'+x.text));
-view('Shopping list',(need.length?'<ul>'+need.map(x=>`<li>${x.text} <small>(${x.group})</small></li>`).join('')+'</ul><button data-a="copy">Copy list</button>':'<p>You have everything. Time to bake!</p>')+'<button data-a="check">Edit what I have</button><button data-a="close">Close</button><p id="copied" role="status"></p>')}
+view('Shopping list',(need.length?'<ul>'+need.map(x=>`<li>${x.text} <small>(${x.group})</small></li>`).join('')+'</ul><button data-a="copy">Copy list</button>':'<p>You have everything. Time to bake!</p>')+'<button data-a="play" class="solid">Start baking</button><button data-a="check">Edit what I have</button><button data-a="close">Close</button><p id="copied" role="status"></p>')}
 $('start').onclick=ask;
 $('inv').addEventListener('change',e=>{const id=e.target.dataset.id;if(id)e.target.checked?have[tab].add(id):have[tab].delete(id)});
 $('inv').addEventListener('click',async e=>{const a=e.target.dataset.a;if(a==='close')$('inv').close();if(a==='check')check();if(a==='list')shop();
 if(a==='copy'){const text=info[tab].title+' shopping list\n'+[...$('invbody').querySelectorAll('li')].map(li=>'- '+li.textContent).join('\n');try{await navigator.clipboard.writeText(text);$('copied').textContent='Copied'}catch(x){$('copied').textContent='Could not copy. Press and hold the list to select it.'}}});
+const cur=()=>tab==='rolls'?steps():tab==='loaf'?loafSteps:tab==='choc'?chocSteps:tab==='espresso'?espSteps:tab==='salt'?saltSteps:cookieSteps;
+let at=0,spent={},since=0,began=0;
+const fmt=ms=>{const t=Math.floor(ms/1000),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=String(t%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
+const stop=()=>{if(since){spent[tab]=spent[tab]||[];spent[tab][at]=(spent[tab][at]||0)+Date.now()-since;since=0}};
+const onStep=()=>((spent[tab]||[])[at]||0)+(since?Date.now()-since:0);
+function play(i){stop();if(!began){began=Date.now();spent[tab]=[]}since=Date.now();const st=cur();at=Math.max(0,Math.min(i,st.length-1));const s=st[at],k=tab+'-'+at,last=at===st.length-1;
+view(info[tab].title,`<p class="kicker">Step ${at+1} of ${st.length} · <span id="clk"></span></p><div class="bar"><i style="width:${(at+1)/st.length*100}%"></i></div><p class="big">${s[0]}</p>`+
+(s[1]?`<button data-t="${k}" data-m="${s[1]}">${label(k,s[1])}</button><br>`:'')+
+`<button data-a="prev"${at?'':' disabled'}>← Back</button><button data-a="next" class="solid">${last?'Finish ✓':'Next →'}</button><button data-a="close">Exit</button>`)}
+$('inv').addEventListener('click',e=>{const a=e.target.dataset.a,t=e.target.dataset.t;
+if(t){timers[t]?delete timers[t]:timers[t]=Date.now()+e.target.dataset.m*60000;e.target.textContent=label(t,e.target.dataset.m)}
+if(a==='play'){began=0;play(0)}if(a==='close'||a==='rate')stop();if(a==='rate'){$('inv').close();document.querySelector('.review').scrollIntoView({behavior:'smooth'})}if(a==='prev')play(at-1);
+if(a==='next'){doneBy[tab].add(at);if(at===cur().length-1){stop();draw();summary()}else play(at+1)}});
+function summary(){const t=spent[tab]||[],st=cur(),total=Date.now()-began;began=0;
+view('Done! '+info[tab].title,`<p class="kicker">Total time ${fmt(total)}</p><ol>`+st.map((s,i)=>`<li><b>${fmt(t[i]||0)}</b> · ${s[0].split('. ')[0].replace(/\.$/,'')}</li>`).join('')+'</ol><button data-a="rate" class="solid">Rate this recipe</button><button data-a="close">Close</button>')}
+setInterval(()=>{const c=document.getElementById('clk');if(c&&$('inv').open)c.textContent=`this step ${fmt(onStep())} · total ${fmt(Date.now()-began)}`},500);
+addEventListener('keydown',e=>{if(!$('inv').open||!document.querySelector('#inv .big'))return;if(e.key==='ArrowRight')play(at+1);if(e.key==='ArrowLeft')play(at-1)});
 drawCookies();show();
 </script>
 </main></body></html>
